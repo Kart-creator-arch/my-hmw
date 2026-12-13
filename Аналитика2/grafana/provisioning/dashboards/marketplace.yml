@@ -1,0 +1,15 @@
+# Провайдер дашбордов: Grafana при старте читает JSON-файлы из папки
+# и создаёт из них дашборды. Поэтому дашборд «восстанавливается» сам,
+# без ручного импорта через UI.
+apiVersion: 1
+
+providers:
+  - name: marketplace
+    orgId: 1
+    folder: Маркетплейс
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards

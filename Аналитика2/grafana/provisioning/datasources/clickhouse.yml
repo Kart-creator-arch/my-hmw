@@ -1,0 +1,21 @@
+# Источник данных Grafana -> ClickHouse.
+# uid фиксирован, потому что на него ссылается JSON дашборда.
+apiVersion: 1
+
+datasources:
+  - name: ClickHouse
+    uid: clickhouse-ds
+    type: grafana-clickhouse-datasource
+    access: proxy
+    isDefault: true
+    jsonData:
+      host: clickhouse          # имя сервиса из docker-compose
+      port: 9000                # нативный порт
+      protocol: native
+      username: default
+      defaultDatabase: analytics
+      tlsSkipVerify: true
+      # Плагин по умолчанию предлагает только последние 1000 строк в
+      # query builder; нам важнее raw SQL, поэтому ничего не настраиваем.
+    secureJsonData:
+      password: ""

@@ -1,0 +1,62 @@
+# =====================================================================
+# Инфраструктура аналитики маркетплейса.
+#
+#   docker compose up -d      — поднять ClickHouse и Grafana
+#   Grafana   -> http://localhost:3000  (admin / admin)
+#   ClickHouse-> http://localhost:8123  (проверка: curl localhost:8123/ping)
+#
+# Схема таблиц создаётся автоматически при первом запуске ClickHouse:
+# файл sql/01_schema.sql монтируется в /docker-entrypoint-initdb.d.
+# =====================================================================
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    container_name: mp-clickhouse
+    ports:
+      - "8123:8123"   # HTTP-интерфейс (для curl, clickhouse-client --host)
+      - "9000:9000"   # нативный протокол — по нему ходит Grafana
+    volumes:
+      - ./sql/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - clickhouse_data:/var/lib/clickhouse
+    environment:
+      CLICKHOUSE_DB: analytics
+      CLICKHOUSE_SKIP_USER_SETUP: "1"
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: mp-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      # Плагин, который умеет говорить с ClickHouse
+      GF_INSTALL_PLUGINS: grafana-clickhouse-datasource
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # Гостевой доступ только на чтение: дашборд открывается по прямой
+      # ссылке без логина. Для локального демо удобно; в проде так нельзя.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      # Дашборд открывается сразу, без ручного импорта JSON
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/marketplace.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+
+volumes:
+  clickhouse_data:
+  grafana_data:

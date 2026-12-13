@@ -1,0 +1,133 @@
+{
+  "uid": "marketplace-search-cr",
+  "title": "Маркетплейс: конверсия поиска в просмотр",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "time": { "from": "2026-10-05T00:00:00.000Z", "to": "2026-12-05T00:00:00.000Z" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Конверсия поиска в просмотр, по дням",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 0 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-ds" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-ds" },
+          "queryType": "sql",
+          "rawQuery": true,
+          "editorType": "sql",
+          "format": 0,
+          "rawSql": "WITH search_sessions AS (\n    SELECT session_id,\n           toDate(min(event_time)) AS day,\n           countIf(event_type = 'search_performed') AS searches,\n           countIf(event_type = 'product_viewed' AND source = 'search') AS views\n    FROM analytics.events\n    WHERE event_type IN ('search_performed', 'product_viewed')\n      AND $__timeFilter(event_time)\n    GROUP BY session_id\n    HAVING searches > 0\n)\nSELECT toDateTime(day) AS time,\n       round(100.0 * countIf(views > 0) / count(), 1) AS \"Конверсия, %\"\nFROM search_sessions\nGROUP BY day\nORDER BY day"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percent", "decimals": 1 },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "showLegend": true, "displayMode": "list", "placement": "bottom" }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Поисковые сессии и поисковые запросы, по дням",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-ds" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-ds" },
+          "queryType": "sql",
+          "rawQuery": true,
+          "editorType": "sql",
+          "format": 0,
+          "rawSql": "WITH search_sessions AS (\n    SELECT session_id,\n           toDate(min(event_time)) AS day,\n           countIf(event_type = 'search_performed') AS searches\n    FROM analytics.events\n    WHERE event_type IN ('search_performed', 'product_viewed')\n      AND $__timeFilter(event_time)\n    GROUP BY session_id\n    HAVING searches > 0\n)\nSELECT toDateTime(day) AS time,\n       count() AS \"Поисковые сессии\",\n       sum(searches) AS \"Поисковые запросы\"\nFROM search_sessions\nGROUP BY day\nORDER BY day"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "none", "decimals": 0, "custom": { "drawStyle": "bars" } },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "showLegend": true, "displayMode": "list", "placement": "bottom" }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Конверсия поиска по устройствам",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-ds" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-ds" },
+          "queryType": "sql",
+          "rawQuery": true,
+          "editorType": "sql",
+          "format": 0,
+          "rawSql": "WITH search_sessions AS (\n    SELECT session_id,\n           toDate(min(event_time)) AS day,\n           any(device_type) AS device,\n           countIf(event_type = 'search_performed') AS searches,\n           countIf(event_type = 'product_viewed' AND source = 'search') AS views\n    FROM analytics.events\n    WHERE event_type IN ('search_performed', 'product_viewed')\n      AND $__timeFilter(event_time)\n    GROUP BY session_id\n    HAVING searches > 0\n)\nSELECT toDateTime(day) AS time,\n       round(100.0 * countIf(views > 0 AND device = 'mobile') / countIf(device = 'mobile'), 1) AS \"Мобильные\",\n       round(100.0 * countIf(views > 0 AND device = 'desktop') / countIf(device = 'desktop'), 1) AS \"Десктоп\",\n       round(100.0 * countIf(views > 0 AND device = 'tablet') / countIf(device = 'tablet'), 1) AS \"Планшеты\"\nFROM search_sessions\nGROUP BY day\nORDER BY day"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percent", "decimals": 1 },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "showLegend": true, "displayMode": "list", "placement": "bottom" }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Доля поисков без результатов",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-ds" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-ds" },
+          "queryType": "sql",
+          "rawQuery": true,
+          "editorType": "sql",
+          "format": 0,
+          "rawSql": "SELECT toDateTime(toDate(event_time)) AS time,\n       round(100.0 * countIf(results_count = 0 AND device_type = 'mobile') / countIf(device_type = 'mobile'), 1) AS \"Мобильные\",\n       round(100.0 * countIf(results_count = 0 AND device_type = 'desktop') / countIf(device_type = 'desktop'), 1) AS \"Десктоп\",\n       round(100.0 * countIf(results_count = 0 AND device_type = 'tablet') / countIf(device_type = 'tablet'), 1) AS \"Планшеты\"\nFROM analytics.events\nWHERE event_type = 'search_performed'\n  AND $__timeFilter(event_time)\nGROUP BY time\nORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percent", "decimals": 1 },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "showLegend": true, "displayMode": "list", "placement": "bottom" }
+      }
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Топ-10 запросов с пустой выдачей",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-ds" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-ds" },
+          "queryType": "sql",
+          "rawQuery": true,
+          "editorType": "sql",
+          "format": 1,
+          "rawSql": "SELECT search_query AS \"Запрос\",\n       count() AS \"Поисков\",\n       countIf(results_count = 0) AS \"Без результатов\",\n       round(100.0 * countIf(results_count = 0) / count(), 1) AS \"Доля пустых, %\"\nFROM analytics.events\nWHERE event_type = 'search_performed'\n  AND event_date >= (SELECT max(event_date) FROM analytics.events) - 30\nGROUP BY search_query\nHAVING count() >= 20\nORDER BY countIf(results_count = 0) DESC\nLIMIT 10"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": { "showHeader": true }
+    }
+  ]
+}
